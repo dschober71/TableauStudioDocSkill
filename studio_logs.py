@@ -2,13 +2,33 @@
 
 Order of strategies (first that yields session files wins, unless --log-dir given which is exclusive):
   1. explicit path     --log-dir / $STUDIO_LOG_DIR (a dir of *.jsonl, or a parent holding such dirs)
-  2. running agent     find the live TableauAgent process, read its cwd (lsof), map to Claude's project-dir name
-  3. folder name       any <config>/projects/* whose name mentions TableauAgent / tab-agent / WorkspaceExtension
-  4. content sniffing  any recent *.jsonl under <config>/projects whose records carry <live-tableau-context>
-<config> candidates: $CLAUDE_CONFIG_DIR, ~/.claude, ~/.config/claude (what the agent uses can differ per install).
+  2. app data (GA)     Tableau Desktop 2026.3+: <WorkspaceExtensionApplications>/TAData/cc/<chat>/projects/*/<session>.jsonl
+  3. running agent     find the live TableauAgent process, read its cwd (lsof), map to Claude's project-dir name
+  4. folder name       any <config>/projects/* whose name mentions TableauAgent / tab-agent / WorkspaceExtension
+  5. content sniffing  any recent *.jsonl under <config>/projects whose records carry <live-tableau-context>
+<config> candidates: $CLAUDE_CONFIG_DIR, ~/.claude, ~/.config/claude (pre-GA builds wrote there).
+Everything is read-only.
 """
-import os, re, subprocess
+import os, re, subprocess, sys
 from pathlib import Path
+
+
+def app_data_roots():
+    """Candidate <Tableau>/WorkspaceExtensionApplications dirs (macOS verified; Windows/Linux best guess)."""
+    home = Path.home()
+    cands = [os.environ.get("TABLEAU_WEA_DIR"),
+             home / "Library/Application Support/Tableau/Tableau/WorkspaceExtensionApplications"]
+    if sys.platform.startswith("win"):
+        for v in ("LOCALAPPDATA", "APPDATA"):
+            if os.environ.get(v):
+                cands.append(Path(os.environ[v]) / "Tableau/Tableau/WorkspaceExtensionApplications")
+    else:
+        cands.append(home / ".local/share/Tableau/Tableau/WorkspaceExtensionApplications")
+    return [p for p in (Path(c).expanduser() for c in cands if c) if p.is_dir()]
+
+
+def app_data_sessions():
+    return [f for r in app_data_roots() for f in r.glob("TAData/cc/*/projects/*/*.jsonl")]
 
 NAME_HINTS = re.compile(r"tableau.?agent|tab-agent|workspaceextension", re.I)
 MARKER = b"<live-tableau-context>"
@@ -69,6 +89,9 @@ def find_sessions(explicit=None, max_sniff=60):
         p = Path(explicit).expanduser()
         files = list(p.glob("*.jsonl")) or list(p.glob("*/*.jsonl"))
         return sorted(files, key=lambda f: f.stat().st_mtime, reverse=True), f"explicit: {p}"
+    files = app_data_sessions()
+    if files:
+        return _sorted(files), "Tableau app data (TAData/cc, GA layout)"
     roots = config_roots()
     live = agent_process_dirs()
     files = _jsonls(r / n for r in roots for n in live)

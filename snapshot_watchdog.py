@@ -63,6 +63,10 @@ def preflight(fix=False):
     ok = macperms.screen_recording_granted()
     app = macperms.responsible_app() or "your terminal app"
     w = macperms.find_window("Tableau")
+    print("Heads-up: to save pictures of the Tableau window, macOS may ask you to allow Screen Recording\n"
+          "  (System Settings > Privacy & Security > Screen Recording). Enable it for the app that runs this\n"
+          "  script (Claude, Terminal, iTerm ...), then restart that app. Nothing is recorded as video;\n"
+          "  only single window screenshots are saved to the --out folder.")
     print(f"Screen Recording for {app}: {'granted' if ok else 'NOT granted' if ok is False else 'unknown'}")
     print(f"Tableau window: {w['title'].splitlines()[0][:70] if w else 'not found (is Studio open and not minimized?)'}")
     allw = [x for x in macperms.on_screen_windows() if x["owner"] == "Tableau" and x["layer"] == 0 and x["w"] > 400]
@@ -345,6 +349,9 @@ class Watchdog:
                                     tool_names[b["id"]] = b["name"]
                             if m.get("stop_reason") == "end_turn" and any(b.get("type") == "text" for b in c):
                                 trigger = ("task-done", next(b["text"] for b in c if b.get("type") == "text"))
+                                self.busy = False
+                            elif rec.get("isApiErrorMessage"):   # GA logs: 401/429 gateway error ends the turn (stop_sequence)
+                                trigger = ("task-failed", next((b.get("text", "") for b in c if b.get("type") == "text"), "API error"))
                                 self.busy = False
                         elif rec.get("type") == "user" and isinstance(c, list) and self.a.on_change and not trigger:
                             for b in c:

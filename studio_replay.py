@@ -88,6 +88,8 @@ def parse_session(path):
             turns.append(cur)
         elif cur is None or t is None:
             continue
+        elif typ == "assistant" and r.get("isApiErrorMessage"):
+            continue        # GA logs store 401/429 gateway errors as assistant text; not an answer
         elif typ == "assistant" and isinstance(content, list):
             for b in content:
                 if b.get("type") == "text" and b.get("text", "").strip():

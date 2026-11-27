@@ -1,6 +1,6 @@
 ---
-name: studio-demo-doc
-description: Document a Tableau Studio demo. Starts a background watchdog that captures screenshots (MCP export + window shot) each time the Studio agent finishes a task, then after the demo builds one shareable HTML package (agent chat + tool trail + screenshots, optional video/narration). Use when the user says "start the demo watchdog", "document this Studio demo", "stop and build the package", or "/studio-demo-doc".
+name: tableau-demo-doc
+description: Document a Tableau Studio demo. Starts a background watchdog that captures screenshots (MCP export + window shot) each time the Studio agent finishes a task, then after the demo builds one shareable HTML package (agent chat + tool trail + screenshots, optional video/narration). Use when the user says "start the demo watchdog", "document this Studio demo", "stop and build the package", "set up the demo documenter", or "/tableau-demo-doc".
 ---
 
 # Studio demo documenter
@@ -8,9 +8,15 @@ description: Document a Tableau Studio demo. Starts a background watchdog that c
 Project root: the folder containing `snapshot_watchdog.py` and `studio_replay.py` (run everything from there).
 The watchdog is plain Python with no LLM in the loop - never poll it, never narrate its output.
 
-Pick the mode from the user's words: **start**, **status**, or **stop/build**. If unclear, ask which.
+Pick the mode from the user's words: **setup**, **start**, **status**, or **stop/build**. On a machine where setup has not run yet (no `studio_config.json`), do **setup** first. If unclear, ask which.
+
+## setup (first run on a new machine, Tableau Desktop 2026.3+)
+Before running anything, tell the user in plain words what is about to happen, because Claude will ask permission for several folders:
+"I will check where Tableau Studio keeps its files. This only reads: /Applications (which Tableau Desktop is installed), ~/Library/Application Support/Tableau/Tableau/WorkspaceExtensionApplications (the agent's MCP binary and the chat session logs), and ~/Documents/My Tableau Repository (agent ledger and logs). Nothing there is changed. Later, macOS may ask to allow Screen Recording so I can take pictures of the Tableau window."
+Then run `python3 studio_init.py`, report each MISS with its fix, and stop until the user has fixed them. It writes `studio_config.json` (machine-specific, not committed). The logs are NOT inside the app package; they are under `TAData/cc/*/projects/*/*.jsonl` (older builds: `~/.claude/projects`). Override with `--log-dir` / `$STUDIO_LOG_DIR` / `$TABLEAU_WEA_DIR`.
 
 ## start
+0. Say to the user before the first start: "macOS may ask you to allow Screen Recording for the app running this (Claude or Terminal). Allow it in System Settings > Privacy & Security > Screen Recording, then restart that app. Only single screenshots of the Tableau window are saved, no video."
 1. Preflight, once: `python3 snapshot_watchdog.py --out snaps --check`
    - Screen Recording not granted -> tell the user to run `python3 snapshot_watchdog.py --out snaps --grant`, enable the app, restart it. Stop here.
    - "Tableau window: not found" -> ask the user to bring Studio to the front (not minimized, current Space), then re-check. Whole-screen shots are the fallback, so continue only if the user says so.
@@ -44,7 +50,7 @@ If the user says "apply the cleaned HTML": use the path they give, else `~/Downl
 - To add a comment to a built package ("add a comment to prompt 3 ..."): `python3 studio_comment.py packages/<name> --list` to find the prompt number, then `python3 studio_comment.py packages/<name> --turn N --text "<text>" --author Claude --zip`. Default package = newest under `packages/`.
 
 ## Notes
-- Captures: baseline, `progress` (every few seconds while the agent works), `sheet-change` (tab switch / new view, by agent or user; new non-active views are exported as extras), `user-change` (visible change while the agent is idle), `task-done`.
+- Captures: baseline, `progress` (every few seconds while the agent works), `sheet-change` (tab switch / new view, by agent or user; new non-active views are exported as extras), `user-change` (visible change while the agent is idle), `task-done` (agent turn ends with `end_turn`), `task-failed` (turn ends with an API error such as 401/429).
 - The HTML has a Both / Sheet / Studio window toggle (also key `t`); the choice is remembered.
 - Package = `packages/<name>/index.html` + `assets/` (+ `.zip`). Chat left, screenshots right; "Analyzed" and "Data & fields used" dropdowns hold the tool-call trail. Thinking is not recorded by the agent.
 - The baseline shot (before the first prompt) is attached to the first turn.

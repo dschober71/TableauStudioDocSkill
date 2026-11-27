@@ -17,8 +17,11 @@ of what it looked like - no manual screenshots, no video editing.
 - Optional: your screen recording and Whisper narration, synced to the chat.
 
 ## How it works
-Studio's agent (`TableauAgent`) is Claude-based and writes a timestamped transcript of every session
-(`~/.claude/projects/...TableauAgent-versions-<ver>/<session-id>.jsonl`): prompts, replies, every MCP tool call and result - but no images.
+Studio's agent (`TableauAgent`) is Claude-based and writes a timestamped transcript of every session: prompts, replies,
+every MCP tool call and result - but no images. With Tableau Desktop 2026.3 (GA) these logs are **not inside the app package**.
+The agent is a downloaded extension under `~/Library/Application Support/Tableau/Tableau/WorkspaceExtensionApplications/`:
+sessions live in `TAData/cc/<chat-id>/projects/*/<session-id>.jsonl`, the MCP server in `TableauAgent/versions/<ver>/bin/tableau-mcp-desktop`.
+(Pre-GA builds wrote to `~/.claude/projects/...`; `studio_logs.py` still falls back to that.)
 A small background **watchdog** takes the pictures; `studio_replay.py` joins both by timestamp. The watchdog is a plain script, no LLM,
 so it costs nothing while it runs.
 
@@ -29,16 +32,35 @@ so it costs nothing while it runs.
 - For the skill: [Claude Code](https://claude.com/claude-code) opened in this folder
 - Optional: OBS (video), `whisper` and `ffmpeg` (narration, frame cutting)
 
+## First run on a new machine
+```bash
+python3 studio_init.py            # explains what it reads, checks paths, writes studio_config.json
+python3 studio_init.py --explain  # only the explanation
+```
+It is **read-only** and tells you which folders it touches and why. If Claude asks for folder access, these are the ones:
+
+| Folder | Why | Access |
+|---|---|---|
+| `/Applications` | find the installed Tableau Desktop and its version | read |
+| `~/Library/Application Support/Tableau/Tableau/WorkspaceExtensionApplications` | the agent's MCP binary (`TableauAgent/versions/*/bin`) and the session logs (`TAData/cc`) | read |
+| `~/Documents/My Tableau Repository` | `Tableau Agent/logs/ask-ledger.jsonl` and `Logs/`, for diagnostics | read |
+| Screen Recording (System Settings) | save a picture of the Tableau window | granted to the app that runs Python |
+| your `--out` folder | snapshots and the built page | write |
+
+When you start the watchdog, macOS may ask you to allow **Screen Recording** (System Settings > Privacy & Security > Screen Recording) for the app that runs it: enable it, then restart that app. Only single screenshots of the Tableau window are saved, no video. The watchdog prints this notice at startup, and the skill should say it to the user before the first start.
+
+Nothing in Tableau's folders is modified. Override locations with `--log-dir` / `$STUDIO_LOG_DIR` (sessions) or `$TABLEAU_WEA_DIR` (the WorkspaceExtensionApplications folder).
+
 ## Quick start (as a Claude skill)
 In Claude Code, in this folder:
 
-1. **"start the demo watchdog"** (or `/studio-demo-doc`). It checks permissions and the Tableau window, then watches in the background.
+1. **"start the demo watchdog"** (or `/tableau-demo-doc`). It checks permissions and the Tableau window, then watches in the background.
 2. Run your demo in Studio.
 3. **"stop and build"** -> `packages/<name>/index.html` and a `.zip`, opened in your browser.
 4. Optional **clean-up**: in the page click **Edit**, tick what to remove, **Delete selected**, **Save cleaned HTML**; then say
    **"apply the cleaned HTML"** (the skill looks for `~/Downloads/index.cleaned.html`) to update the package and zip.
 
-The skill is [`.claude/skills/studio-demo-doc/SKILL.md`](.claude/skills/studio-demo-doc/SKILL.md).
+The skill is [`.claude/skills/tableau-demo-doc/SKILL.md`](.claude/skills/tableau-demo-doc/SKILL.md).
 
 ## Quick start (command line)
 ```bash
@@ -97,7 +119,8 @@ Add your own remarks to the page, highlighted as yellow notes in the flow. Three
 | `studio_replay.py` | builds the HTML package from session log + snapshots (+ video, narration) |
 | `studio_prune.py` | applies a cleaned page to the package |
 | `studio_comment.py` | adds a highlighted comment to a built package |
-| `studio_logs.py` | finds the Studio session log (`--log-dir` / `$STUDIO_LOG_DIR`, running `TableauAgent` process, folder names, content sniffing; honors `$CLAUDE_CONFIG_DIR`) |
+| `studio_init.py` | first-run check of paths and permissions, writes `studio_config.json` |
+| `studio_logs.py` | finds the Studio session log (`--log-dir` / `$STUDIO_LOG_DIR`, Tableau app data `TAData/cc` (GA), running `TableauAgent` process, folder names, content sniffing; honors `$CLAUDE_CONFIG_DIR`) |
 | `macperms.py` | Screen Recording check and window lookup (stdlib only) |
 | `run-tableau-desktop-mcp.sh`, `.mcp.json` | launch / register the bundled `tableau-desktop` MCP server |
 | `sample/`, `examples/` | fake-data test page and a real example run |

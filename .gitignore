@@ -13,3 +13,4 @@ out/
 rec*.json
 packages/
 .claude/launch.json
+studio_config.json
