@@ -6,6 +6,20 @@ of what it looked like - no manual screenshots, no video editing.
 **Example:** open [`examples/wildlife-strikes-demo/index.html`](examples/wildlife-strikes-demo/index.html) in a browser
 (a real run: 9 prompts, 10 captures).
 
+## Get started (no coding needed)
+You need a Mac with **Tableau Desktop 2026.3 or later** and [Claude Code](https://claude.com/claude-code).
+
+1. **Download this folder.** On GitHub click **Code > Download ZIP** and unzip it (or `git clone` it).
+2. **Open the folder in Claude Code** (File > Open folder, or `cd` into it and run `claude`). If Claude asks whether to trust the folder or allow the `tableau-desktop` tool, say yes.
+3. **Type:** `set up the demo documenter`. Claude explains which folders it will look at (read-only) and checks your machine. If it asks to install the small `mcp` Python package, say yes.
+4. **Allow Screen Recording** if macOS asks (System Settings > Privacy & Security > Screen Recording), then restart the app and say `start the demo watchdog` again.
+5. **Run your demo in Tableau Studio.** Claude is quiet while it works.
+6. **Type:** `stop and build`. Your page opens in the browser (`packages/<name>/index.html`, plus a zip to share).
+
+Check the page before you share it: it can contain workbook or customer data. Click **Edit** in the page to remove parts.
+
+---
+
 ## What you get
 - Chat on the left; scrolling swaps the screenshot on the right. Agent chatter between steps is muted, the final answer to each prompt is highlighted.
 - Per prompt: an **Analyzed** dropdown (every tool call with input and result; workbook-changing ones in green) and a **Data & fields used** dropdown.
