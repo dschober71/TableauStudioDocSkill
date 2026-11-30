@@ -286,6 +286,17 @@ details.group[open]>summary{border-bottom:1px solid var(--line)}
 .work details.group>summary{font-weight:500;font-size:11.5px}
 .work .chatter{margin:4px 0;border-left:3px solid #c9d3e3;font-style:italic}
 .shot{max-width:100%}
+.film{margin:8px 0;padding:6px 8px 8px;background:#fff;border:1px solid var(--line);border-radius:10px}
+.flbl{font:600 10px/1.2 -apple-system,Segoe UI,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:#8a94a6;margin-bottom:6px}
+.strip{display:flex;flex-wrap:wrap;gap:3px;max-height:230px;overflow-y:auto;padding:2px}
+.film .shot{margin:0;width:46px;height:30px;max-width:none;border-width:2px;border-radius:4px;box-shadow:none;background:#e9edf3;flex:none;border-left-width:2px}
+.film .shot .pair{height:100%}.film .shot img{width:100%;height:100%;object-fit:cover;object-position:top left}
+.film .shot img{display:none}.film img.only{display:block}
+body:not(.m-screen) .film img.mcp,body.m-screen .film img.screen{display:block}
+.film .shot.progress{border-color:#dfe5ee}.film .shot.sheet-change{border-color:#2e9e5b}.film .shot.user-change{border-color:#f0a800}
+.film .shot.task-done{border-color:#0b6fd6}.film .shot.task-failed{border-color:#d93025}
+.film .shot.on,.film .shot:hover{border-color:var(--acc);outline:2px solid #0b6fd655;z-index:1}
+.film .shot>.sel{width:13px;height:13px;top:1px;right:1px}
 .comment{background:#fff6c9;border:1px solid #f0d34a;border-left:6px solid #f0a800;border-radius:6px;padding:8px 12px;margin:12px 0 12px 20px;max-width:90%;box-shadow:2px 2px 0 #f0d34a55;position:relative}
 .comment .lbl{color:#8a5a00}.comment .ctext{white-space:pre-wrap;color:#3d2f00;font-size:14px}
 .cturn{border-top:0;padding-top:0;margin-bottom:18px}
@@ -426,18 +437,35 @@ def esc_name(t):
     return html.escape(t)
 
 
-def shot_html(s):
+def shot_html(s, thumb=False):
     if not (s["mcp"] or s["screen"]):
         return ""
     t = f' data-t="{s["video_sec"]:.1f}"' if s["video_sec"] is not None else ""
-    imgs = "".join(f'<img class="{k}" loading="lazy" src="assets/{s[k]}">' for k in ("mcp", "screen") if s[k])
+    kinds = [k for k in ("mcp", "screen") if s[k]]
+    imgs = "".join(f'<img class="{k}{" only" if len(kinds) == 1 else ""}" loading="lazy" src="assets/{s[k]}">' for k in kinds)
     trig = TRIGGER_LABEL.get(s["trigger"], s["trigger"] or "")
     cap = f'{s["ts"]:%H:%M:%S} UTC &middot; {html.escape(trig)}' + (f' &middot; {html.escape(s["detail"])}' if s.get("detail") else "") \
         + (f' &middot; {esc_name(s["sheet"])}' if s["sheet"] else "")
     extras = html.escape(json.dumps([{"n": x["name"], "i": x["img"]} for x in s.get("extras", [])]), quote=True)
+    if thumb:   # compact icon for the timeline: no caption line, time/trigger on hover
+        return (f'<div class="shot {html.escape(s["trigger"] or "")}" title="{html.escape(cap.replace("&middot;", chr(183)), quote=True)}" '
+                f'data-mcp="{s["mcp"] or ""}" data-screen="{s["screen"] or ""}" data-extras="{extras}" '
+                f'data-cap="{html.escape(cap, quote=True)}"{t}><div class="pair">{imgs}</div></div>')
     return (f'<div class="shot {html.escape(s["trigger"] or "")}" data-mcp="{s["mcp"] or ""}" data-screen="{s["screen"] or ""}" '
             f'data-extras="{extras}" data-cap="{html.escape(cap, quote=True)}"{t}>'
             f'<div class="pair">{imgs}</div><div class="cap">{cap}</div></div>')
+
+
+FILM_MIN = 4   # this many screenshots (or more) under one prompt -> compact icon strip instead of full cards
+
+
+def shots_block(turn):
+    """Screenshots of one prompt: full cards when there are few, a strip of small icons when there are many."""
+    ss = [x for x in turn.get("shots", []) if x["mcp"] or x["screen"]]
+    if len(ss) < FILM_MIN:
+        return "".join(shot_html(x) for x in ss)
+    return (f'<div class="film"><div class="flbl">{len(ss)} screenshots &middot; hover for time, click to view on the right</div>'
+            f'<div class="strip">{"".join(shot_html(x, True) for x in ss)}</div></div>')
 
 
 def comment_html(text, who="Comment", when=""):
@@ -449,10 +477,10 @@ def render(turns, title, video_name, whisper, video_start):
     parts, n = [], 0
     for turn in turns:
         t0 = turn["t0"]
-        shots = [shot_html(s) for s in turn.get("shots", [])]
+        shots = shots_block(turn)
         if turn.get("comment"):          # typed in Studio as "note: ..." -> a highlighted comment, the agent's "noted" reply is hidden
             parts.append('<section class="turn cturn">' + comment_html(turn["comment"], "Comment from the demo", f"{t0:%H:%M:%S} UTC")
-                         + "".join(shots) + "</section>")
+                         + shots + "</section>")
             continue
         n += 1
         tools = [e for e in turn["events"] if e["kind"] == "tool"]
@@ -475,7 +503,7 @@ def render(turns, title, video_name, whisper, video_start):
             body.append('<div class="work"><div class="wlbl">Behind the scenes</div>' + "".join(work) + "</div>")
         if says:                                  # the last text = the answer to the prompt
             body.append(f'<div class="msg md say final"><div class="lbl">Answer</div>{md(says[-1]["text"])}</div>')
-        body += shots
+        body.append(shots)
         if video_start and whisper:
             lo, hi = (t0 - video_start).total_seconds(), (turn["t1"] - video_start).total_seconds()
             body += [f'<div class="voice" data-t="{w["start"]:.1f}">&#127908; {html.escape(w["text"])}</div>'

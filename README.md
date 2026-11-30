@@ -27,6 +27,7 @@ Check the page before you share it: it can contain workbook or customer data. Cl
   A header toggle switches **Both / Sheet / Studio window** (key `t` cycles; remembered).
 - **Clear flow**: numbered prompts, the agent's work tucked into a muted "Behind the scenes" lane, one highlighted Answer, plus yellow comments.
 - **Comments**: type `note: ...` in Studio, click **+ comment** in the page, or add them from Claude; they show as yellow notes in the flow (see [Comments](#comments)).
+- **Icon strip**: when a prompt has 4+ screenshots (long agent runs) they appear as a compact strip of small icons (hover for time and trigger, click to view on the right) instead of full-size cards.
 - **Edit mode**: tick prompts, steps, chatter, screenshots; delete them (undo available); save a cleaned page.
 - Optional: your screen recording and Whisper narration, synced to the chat.
 
