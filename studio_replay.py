@@ -297,6 +297,8 @@ body:not(.m-screen) .film img.mcp,body.m-screen .film img.screen{display:block}
 .film .shot.task-done{border-color:#0b6fd6}.film .shot.task-failed{border-color:#d93025}
 .film .shot.on,.film .shot:hover{border-color:var(--acc);outline:2px solid #0b6fd655;z-index:1}
 .film .shot>.sel{width:13px;height:13px;top:1px;right:1px}
+#pop{display:none;position:fixed;z-index:20;pointer-events:none;background:#fff;border:2px solid var(--acc);border-radius:8px;box-shadow:0 8px 30px #0006;padding:4px;width:min(560px,50vw)}
+#pop img{display:block;width:100%;border-radius:4px}#pop div{font-size:11px;color:var(--mut);padding:3px 4px 0}
 .comment{background:#fff6c9;border:1px solid #f0d34a;border-left:6px solid #f0a800;border-radius:6px;padding:8px 12px;margin:12px 0 12px 20px;max-width:90%;box-shadow:2px 2px 0 #f0d34a55;position:relative}
 .comment .lbl{color:#8a5a00}.comment .ctext{white-space:pre-wrap;color:#3d2f00;font-size:14px}
 .cturn{border-top:0;padding-top:0;margin-bottom:18px}
@@ -334,7 +336,7 @@ document.getElementById('done').addEventListener('click',()=>{document.body.clas
 bar.del.addEventListener('click',()=>{const ps=[...document.querySelectorAll('.picked')];ps.forEach(e=>e.classList.add('del'));hist.push(ps);clearPicks();upd()});
 bar.undo.addEventListener('click',()=>{(hist.pop()||[]).forEach(e=>e.classList.remove('del'));upd()});
 document.getElementById('save').addEventListener('click',()=>{const d=document.documentElement.cloneNode(true);
-  d.querySelectorAll('.del,.sel').forEach(e=>e.remove());d.querySelectorAll('.picked,.on').forEach(e=>e.classList.remove('picked','on'));
+  d.querySelectorAll('.del,.sel,#pop').forEach(e=>e.remove());d.querySelectorAll('.picked,.on').forEach(e=>e.classList.remove('picked','on'));
   if(!d.querySelector('base')){const b=document.createElement('base');b.id='savebase';b.href=location.href;d.querySelector('head').prepend(b)}   // keeps assets/ working when the file is opened from Downloads; studio_prune removes it
   d.querySelector('body').className='';const n=d.querySelectorAll('.turn').length,sp=d.querySelector('header span');
   if(sp)sp.textContent=n+' prompts \u00b7 replay of a Tableau Studio session';
@@ -346,6 +348,16 @@ function mkComment(text){const d=document.createElement('div');d.className='comm
   const t=document.createElement('div');t.className='ctext';t.textContent=text;d.append(l,t);return d}
 document.querySelectorAll('.addc').forEach(b=>b.addEventListener('click',()=>{const t=prompt('Comment:');
   if(t&&t.trim()){b.before(mkComment(t.trim()));alert('Added. To keep it: Edit -> Save cleaned HTML (see README, "Comments").')}}));
+// ---- hover over an icon in the strip: large preview next to the pointer
+const pop=document.createElement('div');pop.id='pop';document.body.appendChild(pop);
+function popFor(el,ev){const k=mode==='screen'?(el.dataset.screen?'screen':'mcp'):(el.dataset.mcp?'mcp':'screen');
+  pop.innerHTML='<img src="assets/'+el.dataset[k]+'"><div>'+el.dataset.cap.replace(/&middot;/g,'\u00b7')+'</div>';pop.style.display='block';
+  const place=()=>{const r=el.getBoundingClientRect(),w=pop.offsetWidth,h=pop.offsetHeight;
+    let x=r.right+12;if(x+w>innerWidth-8)x=Math.max(8,r.left-w-12);
+    pop.style.left=x+'px';pop.style.top=Math.max(8,Math.min(innerHeight-h-8,r.top+r.height/2-h/2))+'px'};
+  place();pop.querySelector('img').onload=place}
+document.querySelectorAll('.film .shot').forEach(t=>{t.addEventListener('mouseenter',e=>popFor(t,e));t.addEventListener('mouseleave',()=>{pop.style.display='none'})});
+document.getElementById('chat').addEventListener('scroll',()=>{pop.style.display='none'});
 setMode(mode);if(shots[0])show(shots[0]);
 document.querySelectorAll('.voice[data-t]').forEach(v=>v.addEventListener('click',()=>{if(vid)vid.currentTime=+v.dataset.t}));
 """
@@ -448,7 +460,7 @@ def shot_html(s, thumb=False):
         + (f' &middot; {esc_name(s["sheet"])}' if s["sheet"] else "")
     extras = html.escape(json.dumps([{"n": x["name"], "i": x["img"]} for x in s.get("extras", [])]), quote=True)
     if thumb:   # compact icon for the timeline: no caption line, time/trigger on hover
-        return (f'<div class="shot {html.escape(s["trigger"] or "")}" title="{html.escape(cap.replace("&middot;", chr(183)), quote=True)}" '
+        return (f'<div class="shot {html.escape(s["trigger"] or "")}" '
                 f'data-mcp="{s["mcp"] or ""}" data-screen="{s["screen"] or ""}" data-extras="{extras}" '
                 f'data-cap="{html.escape(cap, quote=True)}"{t}><div class="pair">{imgs}</div></div>')
     return (f'<div class="shot {html.escape(s["trigger"] or "")}" data-mcp="{s["mcp"] or ""}" data-screen="{s["screen"] or ""}" '
@@ -464,7 +476,7 @@ def shots_block(turn):
     ss = [x for x in turn.get("shots", []) if x["mcp"] or x["screen"]]
     if len(ss) < FILM_MIN:
         return "".join(shot_html(x) for x in ss)
-    return (f'<div class="film"><div class="flbl">{len(ss)} screenshots &middot; hover for time, click to view on the right</div>'
+    return (f'<div class="film"><div class="flbl">{len(ss)} screenshots &middot; hover for a large preview, click to view on the right</div>'
             f'<div class="strip">{"".join(shot_html(x, True) for x in ss)}</div></div>')
 
 
