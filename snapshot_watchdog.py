@@ -10,7 +10,7 @@ Tails the newest Studio session log and captures when:
   * baseline      once at start
 Each capture holds, side by side:
   * MCP image   - export of the ACTIVE sheet via the tableau-desktop MCP (worksheet, dashboard or storyboard,
-                  chosen from get-workbook-inventory) - crisp, full resolution, no UI chrome
+                  chosen from get-sheets) - crisp, full resolution, no UI chrome
   * Screen shot - the real Tableau window (agent pane, chat, selections) via macOS screencapture
 Everything is appended to <out>/manifest.jsonl for studio_replay.py (--snapshots <out>).
 
@@ -116,6 +116,19 @@ class Watchdog:
         session = session or self.instance
         return await mcp.call_tool(name, dict(args, session=session) if session else args)
 
+    async def sheets_json(self, mcp, session=None):
+        """Sheet list of the workbook. Tableau 2026.3 GA renamed get-workbook-inventory to get-sheets (same JSON)."""
+        last = None
+        for name in ([self.inv_tool] if getattr(self, "inv_tool", None) else ["get-sheets", "get-workbook-inventory"]):
+            try:
+                r = json.loads(text_of(await self.call(mcp, name, {}, session)))
+                if isinstance(r, dict) and ("worksheets" in r or "title" in r):
+                    self.inv_tool = name
+                    return r
+            except Exception as e:
+                last = e
+        raise last or RuntimeError("no sheet-list tool")
+
     async def resolve_instance(self, mcp, workbook=None):
         """Pick which running Tableau the demo is in: --instance, else the instance whose workbook matches the one named in the
         agent session's prompt header, else the frontmost Tableau window. Sets self.instance (MCP session id) and self.pid."""
@@ -133,7 +146,7 @@ class Watchdog:
         names = {}
         for i in insts:
             try:
-                names[i["sessionId"]] = json.loads(text_of(await self.call(mcp, "get-workbook-inventory", {}, i["sessionId"]))).get("title")
+                names[i["sessionId"]] = (await self.sheets_json(mcp, i["sessionId"])).get("title")
             except Exception:
                 names[i["sessionId"]] = None
         for key in (want if want and not want.isdigit() else None, workbook):
@@ -168,7 +181,7 @@ class Watchdog:
     async def inventory(self, mcp):
         """-> (sheets, active, title) or None if Desktop is not answering."""
         try:
-            inv = json.loads(text_of(await self.call(mcp, "get-workbook-inventory", {})))
+            inv = await self.sheets_json(mcp)
         except Exception:
             return None
         sheets = inv.get("worksheets", []) + inv.get("dashboards", []) + inv.get("storyboards", [])
