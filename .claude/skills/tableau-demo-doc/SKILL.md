@@ -39,11 +39,11 @@ Read the background task output once (not repeatedly) and report the capture lin
    Add `--video rec.mp4 --video-start <UTC> [--whisper rec.json]` only if the user provides a recording
    (run `whisper rec.mp4 --output_format json` first if they want narration).
    If the output notes that snapshots span several sessions, tell the user which session was used.
-4. `open packages/<name>/index.html`, then report: turns, snapshot count, zip path. Mention any capture lines that fell back to whole-screen shots or had `error`.
+4. `open packages/<name>/index.html`, then reveal the zip in Finder (`open -R packages/<name>.zip`), then report: turns, snapshot count, zip path. Mention any capture lines that fell back to whole-screen shots or had `error`.
 
 ## clean up (after build)
-The user can open the page, click **Edit**, tick prompts/steps/chatter/shots, Delete selected, **Save cleaned HTML** (-> `~/Downloads/index.cleaned.html`).
-If the user says "apply the cleaned HTML": use the path they give, else `~/Downloads/index.cleaned.html` (if several `index.cleaned*.html` exist or the package is unclear, ask; default package = newest under `packages/`). Then: `python3 studio_prune.py packages/<name> --html ~/Downloads/index.cleaned.html --zip` (backs up `index.original.html`, drops unused assets, re-zips). Report removed files and the new zip.
+The user can open the page, click **Edit**, tick prompts/steps/chatter/shots, Delete selected, **Save cleaned HTML**. The browser saves that file to its download folder (`~/Downloads/index.cleaned*.html`), NOT into the package; the screenshots stay in the package's `assets/`. Tell the user this when they finish editing: "give me the path of the saved file (or put it in the project folder) and I will rebuild the package and ZIP". Prefer pruning a copy (`cp -R packages/<name> packages/<name>-cleaned`) so the full package survives.
+If the user says "apply the cleaned HTML": use the path they give, else `~/Downloads/index.cleaned.html` (if several `index.cleaned*.html` exist or the package is unclear, ask; default package = newest under `packages/`). Then: `python3 studio_prune.py packages/<name> --html ~/Downloads/index.cleaned.html --zip` (backs up `index.original.html`, drops unused assets, re-zips). Report removed files and the new zip, and reveal it in Finder (`open -R packages/<name>.zip`).
 
 ## comments
 - Comments typed in Studio as `note: ...` (also `comment:`, `/note`) are picked up automatically at build time and shown as yellow notes; the agent's reply to them is hidden. The Studio learn prompt is in README.md ("Comments"); give it to the user on request.

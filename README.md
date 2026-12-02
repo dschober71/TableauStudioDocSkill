@@ -102,9 +102,12 @@ Mid-task, the MCP export runs only if Tableau is idle at that moment; otherwise 
 The watchdog uses its own read-only MCP connection (`run-tableau-desktop-mcp.sh`), so it needs no extra setup.
 
 ## Cleaning up after the build
-Open the page, click **Edit**, tick parts, **Delete selected**, **Save cleaned HTML** (downloads `index.cleaned.html` to your browser's download folder). Then:
+Open the page, click **Edit**, tick parts, **Delete selected**, **Save cleaned HTML**.
+
+Note: the browser saves `index.cleaned.html` into its **download folder** (usually `~/Downloads`), not into the package. The screenshots stay in the package's `assets/` folder; the saved file still shows them because it points back at the package. To get a clean, shareable package again, tell Claude where the cleaned file is ("apply the cleaned HTML at ~/Downloads/index.cleaned (4).html"), or drop it into the project folder. Claude then rebuilds the package and ZIP. By hand:
 ```bash
-python3 studio_prune.py packages/<name> --html ~/Downloads/index.cleaned.html --zip
+cp -R packages/<name> packages/<name>-cleaned     # optional: keep the original package
+python3 studio_prune.py packages/<name>-cleaned --html ~/Downloads/index.cleaned.html --zip
 ```
 This replaces `index.html` (the old one is kept as `index.original.html`, never zipped), deletes screenshots nothing references any more and rewrites the zip.
 
