@@ -27,8 +27,9 @@ Check the page before you share it: it can contain workbook or customer data. Cl
   A header toggle switches **Both / Sheet / Studio window** (key `t` cycles; remembered).
 - **Clear flow**: numbered prompts, the agent's work tucked into a muted "Behind the scenes" lane, one highlighted Answer, plus yellow comments.
 - **Comments**: type `note: ...` in Studio, click **+ comment** in the page, or add them from Claude; they show as yellow notes in the flow (see [Comments](#comments)).
+- **De-duplicated frames**: at build time, mid-task frames whose window (chat pane masked) and sheet export look the same as the last kept one are dropped (needs Pillow; `--keep-all` keeps everything).
 - **Icon strip**: when a prompt has 4+ screenshots (long agent runs) they appear as a compact strip of small icons (hover for a large preview with time and trigger, click to view on the right) instead of full-size cards.
-- **Edit mode**: tick prompts, steps, chatter, screenshots; delete them (undo available); save a cleaned page.
+- **Edit mode**: tick prompts, steps, chatter, screenshots; delete them (undo available); click the page title to rename it; save a cleaned page.
 - Optional: your screen recording and Whisper narration, synced to the chat.
 
 ## How it works
@@ -152,4 +153,4 @@ Add your own remarks to the page, highlighted as yellow notes in the flow. Three
 Tested live: log discovery, task-done and sheet captures with both screenshot types, build, toggle, markdown rendering, Edit mode in a browser,
 pruning. Newer and only lightly tested: mid-task `progress` frames, `user-change` detection and extra-view export on long demos;
 log discovery beyond the first two strategies.
-Ideas: smarter frame de-duplication (keep a mid-task frame only if the sheet export or view list changed, or the window changed beyond a small tolerance with the chat pane masked; collapse runs of identical frames in the replay), crop helper, clock-sync helper, per-turn workbook XML diff, direct-save from the page.
+Ideas: crop helper, clock-sync helper, per-turn workbook XML diff, direct-save from the page.

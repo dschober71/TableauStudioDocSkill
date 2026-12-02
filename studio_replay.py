@@ -89,6 +89,7 @@ def parse_session(path):
         elif cur is None or t is None:
             continue
         elif typ == "assistant" and r.get("isApiErrorMessage"):
+            cur["apierr"] = "".join(b.get("text", "") for b in content if isinstance(b, dict))[:200] if isinstance(content, list) else "API error"
             continue        # GA logs store 401/429 gateway errors as assistant text; not an answer
         elif typ == "assistant" and isinstance(content, list):
             for b in content:
@@ -149,6 +150,35 @@ def load_manifest(folder):
     return sorted(out, key=lambda r: r["ts"])
 
 
+def dedupe_frames(manifest, tol=0.35):
+    """Drop mid-task 'progress' frames that look the same as the last kept one: window left of the chat pane unchanged
+    (mean grey diff on a small thumbnail below `tol`) and same sheet export. Other triggers are always kept. Needs Pillow."""
+    try:
+        from PIL import Image, ImageChops, ImageStat
+    except ImportError:
+        print("note: Pillow not installed - keeping every frame (pip install pillow to collapse duplicates)")
+        return manifest
+    kept, last = [], None
+    for m in manifest:
+        thumb = None
+        if m["screen"] and (m["dir"] / m["screen"]).exists():
+            try:
+                im = Image.open(m["dir"] / m["screen"]).convert("L")
+                thumb = im.crop((0, 0, int(im.width * 0.72), im.height)).resize((160, 100))   # mask the Studio chat pane
+            except Exception:
+                thumb = None
+        same = (last is not None and thumb is not None and m["trigger"] == "progress" and not m["extras"]
+                and last["mcp"] == m["mcp"] and last["sheet"] == m["sheet"]
+                and ImageStat.Stat(ImageChops.difference(thumb, last["thumb"])).mean[0] < tol)
+        if same:
+            continue
+        kept.append(m)
+        last = {"thumb": thumb, "mcp": m["mcp"], "sheet": m["sheet"]} if thumb is not None else None
+    if len(kept) < len(manifest):
+        print(f"de-duplicated: {len(manifest)} -> {len(kept)} frames (--keep-all to keep every one)")
+    return kept
+
+
 def session_from_manifest(folder):
     """--session auto: the Studio session the watchdog saw most often (falls back to the newest session)."""
     mf = Path(folder) / "manifest.jsonl"
@@ -169,14 +199,19 @@ def build(args):
             sys.exit("--session auto needs --snapshots")
         session = session_from_manifest(args.snapshots)
     else:
-        session = resolve_session(args.session)
+        session = resolve_session(args.session.split(",")[0])
     turns = parse_session(session)
+    for extra in (args.session.split(",")[1:] if args.session != "auto" else []):   # --session a,b: one chat continued in another
+        turns += parse_session(resolve_session(extra))
+    turns.sort(key=lambda t: t["t0"])
     out = Path(args.out)
     (out / "assets").mkdir(parents=True, exist_ok=True)
     video_start = ts(args.video_start) if args.video_start else None
     video = Path(args.video) if args.video else None
     whisper = load_whisper(args.whisper) if args.whisper else []
-    manifest = load_manifest(args.snapshots) if args.snapshots else []
+    manifest = sorted([m for d in args.snapshots.split(",") for m in load_manifest(d)], key=lambda m: m["ts"]) if args.snapshots else []
+    if manifest and not args.keep_all:
+        manifest = dedupe_frames(manifest)
     if video and not video_start:
         sys.exit("--video needs --video-start (UTC ISO time at which the recording began)")
 
@@ -235,7 +270,7 @@ header h1{font-size:17px;margin:0}header span{opacity:.7;font-size:12px}
 .sel{display:none;position:absolute;top:5px;right:7px;z-index:3;width:17px;height:17px;cursor:pointer;accent-color:#d93025}
 .turn>.sel{right:auto;left:-4px;top:-8px;width:19px;height:19px}.shot>.sel{background:#fff}
 body.edit .sel{display:block}body.edit .picked{outline:2px solid #d93025;outline-offset:1px;background-image:linear-gradient(#d9302512,#d9302512)}
-body.edit .shot:hover{border-color:transparent}.del{display:none!important}
+body.edit header h1{outline:2px dashed #ffffff88;outline-offset:3px;padding:0 4px;border-radius:3px;cursor:text}body.edit .shot:hover{border-color:transparent}.del{display:none!important}
 #edit{background:none;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:4px 12px;font:12px -apple-system,sans-serif;cursor:pointer;opacity:.8}
 body.edit #edit{background:#d93025;border-color:#d93025;opacity:1}
 #bar{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9;background:#10233d;color:#fff;border-radius:12px;
@@ -279,7 +314,7 @@ details.group[open]>summary{border-bottom:1px solid var(--line)}
 .user{max-width:100%;margin:4px 0 10px;background:#10233d;border-radius:10px;font-size:15px;font-weight:500}
 .user .lbl{color:#9ec5f5}
 .say.final{max-width:100%;margin:12px 0;background:#fff;border:1px solid #b9d3f2;border-left:5px solid var(--acc);border-radius:10px;font-size:14.5px;box-shadow:0 1px 6px #0b6fd622}
-.final .lbl{color:var(--acc)}
+.final .lbl{color:var(--acc)}.apierr{margin:12px 0;padding:8px 12px;background:#fff4f2;border:1px solid #f0c4bc;border-radius:8px;color:#a33;font-size:13px}
 .work{margin:4px 0 4px 12px;padding:4px 0 4px 14px;border-left:2px dashed #b7c0cf}
 .wlbl{font:600 10px/1.2 -apple-system,Segoe UI,sans-serif;text-transform:uppercase;letter-spacing:.08em;color:#8a94a6;margin:2px 0 6px}
 .work details.group{background:#f0f2f6;border:1px dashed #c4ccd9;box-shadow:none;max-width:92%}
@@ -331,14 +366,18 @@ function upd(){const n=document.querySelectorAll('.picked').length;bar.cnt.textC
 items.forEach(el=>{const c=document.createElement('input');c.type='checkbox';c.className='sel';c.title='select';
   c.addEventListener('click',e=>e.stopPropagation());c.addEventListener('change',()=>{el.classList.toggle('picked',c.checked);upd()});el.prepend(c)});
 function clearPicks(){document.querySelectorAll('.picked').forEach(e=>{e.classList.remove('picked');e.querySelector(':scope>.sel').checked=false})}
-document.getElementById('edit').addEventListener('click',()=>{document.body.classList.toggle('edit');if(!document.body.classList.contains('edit'))clearPicks();upd()});
-document.getElementById('done').addEventListener('click',()=>{document.body.classList.remove('edit');clearPicks();upd()});
+const h1=document.querySelector('header h1');   // Edit mode: the page title is editable too
+function titleEdit(on){h1.contentEditable=on?'true':'false';if(!on)document.title=h1.textContent.trim()||document.title}
+h1.addEventListener('input',()=>{document.title=h1.textContent.trim()||document.title});
+h1.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();h1.blur()}});
+document.getElementById('edit').addEventListener('click',()=>{document.body.classList.toggle('edit');const on=document.body.classList.contains('edit');titleEdit(on);if(!on)clearPicks();upd()});
+document.getElementById('done').addEventListener('click',()=>{document.body.classList.remove('edit');titleEdit(false);clearPicks();upd()});
 bar.del.addEventListener('click',()=>{const ps=[...document.querySelectorAll('.picked')];ps.forEach(e=>e.classList.add('del'));hist.push(ps);clearPicks();upd()});
 bar.undo.addEventListener('click',()=>{(hist.pop()||[]).forEach(e=>e.classList.remove('del'));upd()});
 document.getElementById('save').addEventListener('click',()=>{const d=document.documentElement.cloneNode(true);
   d.querySelectorAll('.del,.sel,#pop').forEach(e=>e.remove());d.querySelectorAll('.picked,.on').forEach(e=>e.classList.remove('picked','on'));
   if(!d.querySelector('base')){const b=document.createElement('base');b.id='savebase';b.href=location.href;d.querySelector('head').prepend(b)}   // keeps assets/ working when the file is opened from Downloads; studio_prune removes it
-  d.querySelector('body').className='';const n=d.querySelectorAll('.turn').length,sp=d.querySelector('header span');
+  d.querySelector('body').className='';const h=d.querySelector('header h1');if(h){h.removeAttribute('contenteditable');d.querySelector('title').textContent=h.textContent.trim()}const n=d.querySelectorAll('.turn').length,sp=d.querySelector('header span');
   if(sp)sp.textContent=n+' prompts \u00b7 replay of a Tableau Studio session';
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['<!doctype html>'+d.outerHTML],{type:'text/html'}));
   a.download='index.cleaned.html';a.click()});
@@ -515,6 +554,8 @@ def render(turns, title, video_name, whisper, video_start):
             body.append('<div class="work"><div class="wlbl">Behind the scenes</div>' + "".join(work) + "</div>")
         if says:                                  # the last text = the answer to the prompt
             body.append(f'<div class="msg md say final"><div class="lbl">Answer</div>{md(says[-1]["text"])}</div>')
+        if turn.get("apierr") and not says:
+            body.append(f'<div class="msg apierr">No answer was recorded: the agent hit an API error ({html.escape(turn["apierr"])}).</div>')
         body.append(shots)
         if video_start and whisper:
             lo, hi = (t0 - video_start).total_seconds(), (turn["t1"] - video_start).total_seconds()
@@ -538,9 +579,10 @@ def render(turns, title, video_name, whisper, video_start):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--list", action="store_true", help="list recent Studio sessions")
-    ap.add_argument("--session"), ap.add_argument("--out", default="demo_pkg")
+    ap.add_argument("--session", help="session id/path, 'auto', or 'id1,id2' to join a chat with its continuation"),  ap.add_argument("--out", default="demo_pkg")
     ap.add_argument("--video"), ap.add_argument("--video-start"), ap.add_argument("--whisper")
     ap.add_argument("--snapshots"), ap.add_argument("--title")
+    ap.add_argument("--keep-all", action="store_true", help="do not collapse near-identical mid-task frames")
     ap.add_argument("--zip", action="store_true", help="also write <out>.zip for sharing")
     ap.add_argument("--log-dir", help="folder with Studio session *.jsonl (default: auto-detect)")
     a = ap.parse_args()
