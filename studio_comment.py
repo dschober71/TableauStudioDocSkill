@@ -42,6 +42,11 @@ def main():
         shutil.copy(index, pkg / "index.original.html")
     index.write_text(page[:m.start()] + sec + page[m.end():])
     print(f"comment added to prompt {a.turn}")
+    try:
+        import studio_present
+        studio_present.build(pkg)
+    except Exception as e:
+        print(f"presentation not rebuilt: {e}")
     if a.zip:
         bak, tmp = pkg / "index.original.html", pkg.parent / (pkg.name + ".original.html.tmp")
         shutil.move(bak, tmp)

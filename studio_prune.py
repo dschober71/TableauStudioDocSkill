@@ -35,6 +35,11 @@ def main():
             removed += 1
             f.unlink()
     print(f"removed {removed} unused file(s), freed {freed/1e6:.1f} MB")
+    try:
+        import studio_present
+        studio_present.build(pkg)                  # keep present.html in step with the cleaned log
+    except Exception as e:
+        print(f"presentation not rebuilt: {e}")
     if a.zip:
         bak = pkg / "index.original.html"      # keep the backup out of the shared zip
         tmp = pkg.parent / (pkg.name + ".original.html.tmp")

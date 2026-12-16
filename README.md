@@ -31,6 +31,7 @@ Check the page before you share it: it can contain workbook or customer data. Cl
 - **Icon strip**: when a prompt has 4+ screenshots (long agent runs) they appear as a compact strip of small icons (hover for a large preview with time and trigger, click to view on the right) instead of full-size cards.
 - **Edit mode**: tick prompts, steps, chatter, screenshots; delete them (undo available); click the page title to rename it; save a cleaned page.
 - Optional: your screen recording and Whisper narration, synced to the chat.
+- **Presentation** (`present.html`, the **▶ Present** link in the header): one slide per prompt to click through in front of an audience (see [Presenting the session](#presenting-the-session)).
 
 ## How it works
 Studio's agent (`TableauAgent`) is Claude-based and writes a timestamped transcript of every session: prompts, replies,
@@ -75,6 +76,7 @@ In Claude Code, in this folder:
 3. **"stop and build"** -> `packages/<name>/index.html` and a `.zip`, opened in your browser.
 4. Optional **clean-up**: in the page click **Edit**, tick what to remove, **Delete selected**, **Save cleaned HTML**; then say
    **"apply the cleaned HTML"** (the skill looks for `~/Downloads/index.cleaned.html`) to update the package and zip.
+5. Optional **presentation**: say **"make a presentation of the demo"**; Claude adds chapters and headlines and opens `present.html`.
 
 The skill is [`.claude/skills/tableau-demo-doc/SKILL.md`](.claude/skills/tableau-demo-doc/SKILL.md).
 
@@ -131,6 +133,35 @@ Add your own remarks to the page, highlighted as yellow notes in the flow. Three
    ```
    In Claude Code just say "add a comment to prompt 3 of the <name> package: ...".
 
+## Presenting the session
+Every build (and every prune / comment) also writes `packages/<name>/present.html`: one slide per prompt (skill-load and
+retried prompts are merged), with the prompt, the final answer and the screenshots of that step. Open it from the
+**▶ Present** link in the page header. It is in the zip too.
+
+One click (Space, →, or the big button) plays a step: the old answer and screenshot grey out, the new prompt is typed in,
+the answer replaces the old one, then the new screenshots fade in. Clicking during the animation completes it.
+
+| Key | Action |
+|---|---|
+| Space / → / PgDn | next step (← back, PgUp previous prompt, Home / End) |
+| 1 / 2 / 3 (or the **Show** switch, `t` cycles) | Sheet / Canvas (cropped Studio canvas) / Studio + chat |
+| O | all steps (overview) |
+| B | how Studio did it: the tool calls of this step |
+| R | pause after the prompt (let the audience guess before the answer) |
+| F, ? | fullscreen, help |
+
+Chapters and headlines come from an optional `packages/<name>/present.json` (keys are slide numbers from `--list`):
+```json
+{"title": "Wildlife strikes - from question to dashboard",
+ "chapters": [{"from": 1, "title": "Explore"}, {"from": 6, "title": "Build"}],
+ "slides": {"1": {"headline": "What is in the data?", "takeaway": "optional one-liner"}}}
+```
+```bash
+python3 studio_present.py packages/<name> --list      # slide numbers, prompts, shot counts
+python3 studio_present.py packages/<name> --zip       # rebuild present.html (uses present.json) and the zip
+```
+In Claude Code just say "make a presentation of the <name> package"; Claude writes the spec for you.
+
 ## Files
 | File | Purpose |
 |---|---|
@@ -138,6 +169,7 @@ Add your own remarks to the page, highlighted as yellow notes in the flow. Three
 | `studio_replay.py` | builds the HTML package from session log + snapshots (+ video, narration) |
 | `studio_prune.py` | applies a cleaned page to the package |
 | `studio_comment.py` | adds a highlighted comment to a built package |
+| `studio_present.py`, `present_template.html` | builds the click-through presentation `present.html` from a package (+ optional `present.json`) |
 | `studio_init.py` | first-run check of paths and permissions, writes `studio_config.json` |
 | `studio_logs.py` | finds the Studio session log (`--log-dir` / `$STUDIO_LOG_DIR`, Tableau app data `TAData/cc` (GA), running `TableauAgent` process, folder names, content sniffing; honors `$CLAUDE_CONFIG_DIR`) |
 | `macperms.py` | Screen Recording check and window lookup (stdlib only) |

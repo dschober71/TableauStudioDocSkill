@@ -252,6 +252,11 @@ def build(args):
     page = render(turns, args.title or session.stem, video.name if video else None, whisper, video_start)
     (out / "index.html").write_text(page)
     print(f"{len(turns)} turns, {n} snapshots -> {out/'index.html'}")
+    try:
+        import studio_present
+        studio_present.build(out)
+    except Exception as e:                       # the replay page is the main product; never fail the build here
+        print(f"presentation not built: {e}")
     if args.zip:
         z = shutil.make_archive(str(out), "zip", out.parent, out.name)
         print(f"zip -> {z}")
@@ -271,6 +276,8 @@ header h1{font-size:17px;margin:0}header span{opacity:.7;font-size:12px}
 .turn>.sel{right:auto;left:-4px;top:-8px;width:19px;height:19px}.shot>.sel{background:#fff}
 body.edit .sel{display:block}body.edit .picked{outline:2px solid #d93025;outline-offset:1px;background-image:linear-gradient(#d9302512,#d9302512)}
 body.edit header h1{outline:2px dashed #ffffff88;outline-offset:3px;padding:0 4px;border-radius:3px;cursor:text}body.edit .shot:hover{border-color:transparent}.del{display:none!important}
+#present{color:#fff;text-decoration:none;border:1px solid #ffffff55;border-radius:8px;padding:4px 12px;font:12px -apple-system,sans-serif;opacity:.8;margin-right:6px}#present:hover{opacity:1}
+body.edit #present{display:none}
 #edit{background:none;border:1px solid #ffffff55;color:#fff;border-radius:8px;padding:4px 12px;font:12px -apple-system,sans-serif;cursor:pointer;opacity:.8}
 body.edit #edit{background:#d93025;border-color:#d93025;opacity:1}
 #bar{display:none;position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:9;background:#10233d;color:#fff;border-radius:12px;
@@ -568,6 +575,7 @@ def render(turns, title, video_name, whisper, video_start):
             f'<header><h1>{html.escape(title)}</h1><span>{n} prompts &middot; replay of a Tableau Studio session</span>'
             f'<div id="mode" role="group" aria-label="Screenshot view"><button data-m="both">Both</button>'
             f'<button data-m="mcp">Sheet</button><button data-m="screen">Studio window</button></div>'
+            f'<a id="present" href="present.html" title="click-through presentation of this session">&#9654; Present</a>'
             f'<button id="edit" title="select parts of the log and delete them">Edit</button></header>'
             f'<main><div id="chat">{"".join(parts)}</div><div id="stage"><div id="imgs"></div>'
             f'<div id="extras"></div><div id="cap"></div>{vid}</div></main>'

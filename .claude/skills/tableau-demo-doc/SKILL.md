@@ -1,6 +1,6 @@
 ---
 name: tableau-demo-doc
-description: Document a Tableau Studio demo. Starts a background watchdog that captures screenshots (MCP export + window shot) each time the Studio agent finishes a task, then after the demo builds one shareable HTML package (agent chat + tool trail + screenshots, optional video/narration). Use when the user says "start the demo watchdog", "document this Studio demo", "stop and build the package", "set up the demo documenter", or "/tableau-demo-doc".
+description: Document a Tableau Studio demo. Starts a background watchdog that captures screenshots (MCP export + window shot) each time the Studio agent finishes a task, then after the demo builds one shareable HTML package (agent chat + tool trail + screenshots, optional video/narration) plus a click-through presentation of the session. Use when the user says "start the demo watchdog", "document this Studio demo", "stop and build the package", "set up the demo documenter", "make a presentation of the demo", or "/tableau-demo-doc".
 ---
 
 # Studio demo documenter
@@ -8,7 +8,7 @@ description: Document a Tableau Studio demo. Starts a background watchdog that c
 Project root: the folder containing `snapshot_watchdog.py` and `studio_replay.py` (run everything from there).
 The watchdog is plain Python with no LLM in the loop - never poll it, never narrate its output.
 
-Pick the mode from the user's words: **setup**, **start**, **status**, or **stop/build**. On a machine where setup has not run yet (no `studio_config.json`), do **setup** first. If unclear, ask which.
+Pick the mode from the user's words: **setup**, **start**, **status**, **stop/build**, **clean up**, **comments** or **presentation**. On a machine where setup has not run yet (no `studio_config.json`), do **setup** first. If unclear, ask which.
 
 ## setup (first run on a new machine, Tableau Desktop 2026.3+)
 Before running anything, tell the user in plain words what is about to happen, because Claude will ask permission for several folders:
@@ -39,15 +39,28 @@ Read the background task output once (not repeatedly) and report the capture lin
    Add `--video rec.mp4 --video-start <UTC> [--whisper rec.json]` only if the user provides a recording
    (run `whisper rec.mp4 --output_format json` first if they want narration).
    If the output notes that snapshots span several sessions, tell the user which session was used.
-4. `open packages/<name>/index.html`, then reveal the zip in Finder (`open -R packages/<name>.zip`), then report: turns, snapshot count, zip path. Mention any capture lines that fell back to whole-screen shots or had `error`.
+4. `open packages/<name>/index.html`, then reveal the zip in Finder (`open -R packages/<name>.zip`), then report: turns, snapshot count, zip path, and that `packages/<name>/present.html` (the "▶ Present" link in the page header) is a click-through presentation built automatically; offer to add chapters and headlines (mode **presentation**). Mention any capture lines that fell back to whole-screen shots or had `error`.
 
 ## clean up (after build)
 The user can open the page, click **Edit**, tick prompts/steps/chatter/shots, Delete selected, **Save cleaned HTML**. The browser saves that file to its download folder (`~/Downloads/index.cleaned*.html`), NOT into the package; the screenshots stay in the package's `assets/`. Tell the user this when they finish editing: "give me the path of the saved file (or put it in the project folder) and I will rebuild the package and ZIP". Prefer pruning a copy (`cp -R packages/<name> packages/<name>-cleaned`) so the full package survives.
-If the user says "apply the cleaned HTML": use the path they give, else `~/Downloads/index.cleaned.html` (if several `index.cleaned*.html` exist or the package is unclear, ask; default package = newest under `packages/`). Then: `python3 studio_prune.py packages/<name> --html ~/Downloads/index.cleaned.html --zip` (backs up `index.original.html`, drops unused assets, re-zips). Report removed files and the new zip, and reveal it in Finder (`open -R packages/<name>.zip`).
+If the user says "apply the cleaned HTML": use the path they give, else `~/Downloads/index.cleaned.html` (if several `index.cleaned*.html` exist or the package is unclear, ask; default package = newest under `packages/`). Then: `python3 studio_prune.py packages/<name> --html ~/Downloads/index.cleaned.html --zip` (backs up `index.original.html`, drops unused assets, re-zips). Report removed files and the new zip, and reveal it in Finder (`open -R packages/<name>.zip`). `present.html` is rebuilt from the cleaned page automatically (so deleted prompts/shots disappear there too; re-check `present.json` slide numbers with `--list` if prompts were removed).
 
 ## comments
 - Comments typed in Studio as `note: ...` (also `comment:`, `/note`) are picked up automatically at build time and shown as yellow notes; the agent's reply to them is hidden. The Studio learn prompt is in README.md ("Comments"); give it to the user on request.
-- To add a comment to a built package ("add a comment to prompt 3 ..."): `python3 studio_comment.py packages/<name> --list` to find the prompt number, then `python3 studio_comment.py packages/<name> --turn N --text "<text>" --author Claude --zip`. Default package = newest under `packages/`.
+- To add a comment to a built package ("add a comment to prompt 3 ..."): `python3 studio_comment.py packages/<name> --list` to find the prompt number, then `python3 studio_comment.py packages/<name> --turn N --text "<text>" --author Claude --zip`. Default package = newest under `packages/`. `present.html` is rebuilt too.
+
+## presentation
+`present.html` (next to `index.html`, in the zip) is built automatically at build / prune / comment time: one slide per prompt (skill-load and retried prompts merged), presenter clicks through. Works without a spec; a spec adds chapters and headlines.
+1. `python3 studio_present.py packages/<name> --list` -> slide numbers with prompt, answer start, shot count.
+2. Write `packages/<name>/present.json` (keys = slide numbers from `--list`, not prompt numbers):
+   ```json
+   {"title": "Wildlife strikes - from question to dashboard",
+    "chapters": [{"title": "Explore", "from": 1}, {"title": "Build", "from": 6}],
+    "slides": {"1": {"headline": "What is in the data?", "takeaway": "optional one-liner shown under the answer"}}}
+   ```
+   Headlines: short, audience-facing (what the prompt achieves, not the prompt text). 4-8 chapters for 20+ slides.
+3. `python3 studio_present.py packages/<name> --zip`, then `open packages/<name>/present.html`.
+Controls to tell the user: Space / → = next (one click: old answer and screenshot grey out, prompt types in, answer replaces the old one, new screenshots fade in; a click during the animation completes it), ← back, "Show" switch Sheet / Canvas / Studio + chat (keys 1/2/3), O = all steps, B = how Studio did it (tool calls), R = pause after the prompt (to let the audience guess), F fullscreen, ? help.
 
 ## Notes
 - Captures: baseline, `progress` (every few seconds while the agent works), `sheet-change` (tab switch / new view, by agent or user; new non-active views are exported as extras), `user-change` (visible change while the agent is idle), `task-done` (agent turn ends with `end_turn`), `task-failed` (turn ends with an API error such as 401/429).
