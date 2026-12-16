@@ -68,12 +68,33 @@ def short_result(content, limit=4000):
     return content if len(content) <= limit else content[:limit] + f"... [{len(content)} chars]"
 
 
+# Local paths -> file name only ("/Users/me/My Drive/x/Shot 1.png" -> "Shot 1.png"): the directory part (user name,
+# cloud-drive account, customer folders) is removed, whatever follows the last "/" is kept. Folder names may contain
+# spaces; a bare "/Users/me" without a trailing file keeps only its last part.
+_PATH_DIR = re.compile(r"(?:file://)?(?:~|/(?:Users|private|var|tmp|Volumes|home|opt|Applications|Library|System|usr))"
+                       r"(?:/(?:[^/\s\"'<>\[\]()`|;,]|(?<=[^/\s]) (?=[^/\s]))+)*/")
+KEEP_PATHS = False   # --keep-paths
+
+
+def strip_paths(v):
+    """Recursively strip local directory prefixes from every string in a parsed log record."""
+    if KEEP_PATHS:
+        return v
+    if isinstance(v, str):
+        return _PATH_DIR.sub("", v) if "/" in v else v
+    if isinstance(v, list):
+        return [strip_paths(x) for x in v]
+    if isinstance(v, dict):
+        return {k: strip_paths(x) for k, x in v.items()}
+    return v
+
+
 def parse_session(path):
     """-> list of turns: {t0, t1, ctx, prompt, events:[{kind,ts,...}], snap_ts:[...]}"""
     turns, cur, calls = [], None, {}
     for line in path.open():
         try:
-            r = json.loads(line)
+            r = strip_paths(json.loads(line))
         except json.JSONDecodeError:
             continue
         typ, t = r.get("type"), ts(r.get("timestamp"))
@@ -252,6 +273,9 @@ def build(args):
     page = render(turns, args.title or session.stem, video.name if video else None, whisper, video_start)
     (out / "index.html").write_text(page)
     print(f"{len(turns)} turns, {n} snapshots -> {out/'index.html'}")
+    left = sorted(set(re.findall(r"(?:/Users/|/private/|/Volumes/|~/)[^\s\"'<>]{0,60}", page)))
+    if left and not KEEP_PATHS:
+        print(f"check: {len(left)} local path(s) still in the page, e.g. {left[:3]}")
     try:
         import studio_present
         studio_present.build(out)
@@ -593,9 +617,11 @@ def main():
     ap.add_argument("--keep-all", action="store_true", help="do not collapse near-identical mid-task frames")
     ap.add_argument("--zip", action="store_true", help="also write <out>.zip for sharing")
     ap.add_argument("--log-dir", help="folder with Studio session *.jsonl (default: auto-detect)")
+    ap.add_argument("--keep-paths", action="store_true", help="keep full local file paths (default: file name only)")
     a = ap.parse_args()
-    global LOG_DIR
+    global LOG_DIR, KEEP_PATHS
     LOG_DIR = a.log_dir
+    KEEP_PATHS = a.keep_paths
     if a.list:
         for f in find_sessions()[:15]:
             turns = parse_session(f)

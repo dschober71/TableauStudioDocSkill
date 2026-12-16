@@ -178,6 +178,7 @@ In Claude Code just say "make a presentation of the <name> package"; Claude writ
 
 ## Good to know
 - **Privacy:** transcripts and screenshots can contain customer or workbook data. Review the page (use Edit to remove parts) before sharing it.
+- **Local paths:** the Studio log records full file paths (your user folder, cloud-drive account, customer folders). The build keeps only the file name (`/Users/me/My Drive/ACME/shot.png` -> `shot.png`) and warns if a path survived; `--keep-paths` turns this off. Screenshots are not changed, so check them for paths shown in the Studio chat.
 - **Thinking is not available:** the agent log stores only encrypted or empty thinking blocks; the tool-call trail is the visible reasoning.
 - **Window not found:** if Studio is minimized or on another Space, shots fall back to the whole screen and the watchdog says so.
 - **Several Tableau windows:** with more than one Tableau open, the watchdog binds the MCP export and the window shot to the instance whose workbook your Studio prompts come from (and follows you if you prompt in another window). Pin one with `--instance Book2` (workbook name, MCP session id or pid). `--check` warns when several are open.
