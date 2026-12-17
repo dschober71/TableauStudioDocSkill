@@ -32,6 +32,7 @@ Check the page before you share it: it can contain workbook or customer data. Cl
 - **Edit mode**: tick prompts, steps, chatter, screenshots; delete them (undo available); click the page title to rename it; save a cleaned page.
 - Optional: your screen recording and Whisper narration, synced to the chat.
 - **Presentation** (`present.html`, the **▶ Present** link in the header): one slide per prompt to click through in front of an audience (see [Presenting the session](#presenting-the-session)).
+- **Prompt list** (`prompts.md`): all prompts to copy and paste, each with a short result (see [Prompt list](#prompt-list)).
 
 ## How it works
 Studio's agent (`TableauAgent`) is Claude-based and writes a timestamped transcript of every session: prompts, replies,
@@ -162,6 +163,16 @@ python3 studio_present.py packages/<name> --zip       # rebuild present.html (us
 ```
 In Claude Code just say "make a presentation of the <name> package"; Claude writes the spec for you.
 
+**Edited `index.html` by hand?** `present.html` does not follow by itself. Apply the saved page with `studio_prune.py`
+(rebuilds everything), or run `python3 studio_present.py packages/<name> --zip`. Claude reminds you when it notices.
+
+## Prompt list
+Each presenter build also writes `packages/<name>/prompts.md`: every typed prompt in a copyable block (Studio's
+`[Planning mode]` / `[Executing your plan]` / `[Skills]` lines removed), in order, under the chapter titles, each with a
+short result: *new view …*, *workbook changed*, *asked back*, *N tool errors*, *answer only*, plus the first sentence
+of the answer. Handy for re-running the demo. To keep your own edits, delete the file's first line (`<!-- generated … -->`);
+it is then never overwritten.
+
 ## Files
 | File | Purpose |
 |---|---|
@@ -169,7 +180,7 @@ In Claude Code just say "make a presentation of the <name> package"; Claude writ
 | `studio_replay.py` | builds the HTML package from session log + snapshots (+ video, narration) |
 | `studio_prune.py` | applies a cleaned page to the package |
 | `studio_comment.py` | adds a highlighted comment to a built package |
-| `studio_present.py`, `present_template.html` | builds the click-through presentation `present.html` from a package (+ optional `present.json`) |
+| `studio_present.py`, `present_template.html` | builds the click-through presentation `present.html` and the prompt list `prompts.md` from a package (+ optional `present.json`) |
 | `studio_init.py` | first-run check of paths and permissions, writes `studio_config.json` |
 | `studio_logs.py` | finds the Studio session log (`--log-dir` / `$STUDIO_LOG_DIR`, Tableau app data `TAData/cc` (GA), running `TableauAgent` process, folder names, content sniffing; honors `$CLAUDE_CONFIG_DIR`) |
 | `macperms.py` | Screen Recording check and window lookup (stdlib only) |
@@ -178,7 +189,7 @@ In Claude Code just say "make a presentation of the <name> package"; Claude writ
 
 ## Good to know
 - **Privacy:** transcripts and screenshots can contain customer or workbook data. Review the page (use Edit to remove parts) before sharing it.
-- **Local paths:** the Studio log records full file paths (your user folder, cloud-drive account, customer folders). The build keeps only the file name (`/Users/me/My Drive/ACME/shot.png` -> `shot.png`) and warns if a path survived; `--keep-paths` turns this off. Screenshots are not changed, so check them for paths shown in the Studio chat.
+- **Local paths:** the Studio log records full file paths (your user folder, cloud-drive account, customer folders). The build keeps only the file name (`/Users/me/My Drive/ACME/shot.png` -> `shot.png`), replaces your login name with `user` (it also appears in `ls -l` output and e-mail addresses) and warns if anything survived; `--keep-paths` turns both off. Screenshots are not changed, so check them for paths shown in the Studio chat.
 - **Thinking is not available:** the agent log stores only encrypted or empty thinking blocks; the tool-call trail is the visible reasoning.
 - **Window not found:** if Studio is minimized or on another Space, shots fall back to the whole screen and the watchdog says so.
 - **Several Tableau windows:** with more than one Tableau open, the watchdog binds the MCP export and the window shot to the instance whose workbook your Studio prompts come from (and follows you if you prompt in another window). Pin one with `--instance Book2` (workbook name, MCP session id or pid). `--check` warns when several are open.

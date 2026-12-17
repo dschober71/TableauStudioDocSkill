@@ -74,6 +74,11 @@ def short_result(content, limit=4000):
 _PATH_DIR = re.compile(r"(?:file://)?(?:~|/(?:Users|private|var|tmp|Volumes|home|opt|Applications|Library|System|usr))"
                        r"(?:/(?:[^/\s\"'<>\[\]()`|;,]|(?<=[^/\s]) (?=[^/\s]))+)*/")
 KEEP_PATHS = False   # --keep-paths
+try:                 # the login name also shows up outside paths (ls -l owners, env dumps, e-mail addresses)
+    import getpass
+    _LOGIN = re.compile(rf"\b{re.escape(getpass.getuser())}\b") if len(getpass.getuser()) >= 3 else None
+except Exception:
+    _LOGIN = None
 
 
 def strip_paths(v):
@@ -81,7 +86,8 @@ def strip_paths(v):
     if KEEP_PATHS:
         return v
     if isinstance(v, str):
-        return _PATH_DIR.sub("", v) if "/" in v else v
+        v = _PATH_DIR.sub("", v) if "/" in v else v
+        return _LOGIN.sub("user", v) if _LOGIN else v
     if isinstance(v, list):
         return [strip_paths(x) for x in v]
     if isinstance(v, dict):
@@ -274,8 +280,10 @@ def build(args):
     (out / "index.html").write_text(page)
     print(f"{len(turns)} turns, {n} snapshots -> {out/'index.html'}")
     left = sorted(set(re.findall(r"(?:/Users/|/private/|/Volumes/|~/)[^\s\"'<>]{0,60}", page)))
+    if _LOGIN and _LOGIN.search(page):
+        left.append("<login name>")
     if left and not KEEP_PATHS:
-        print(f"check: {len(left)} local path(s) still in the page, e.g. {left[:3]}")
+        print(f"check: {len(left)} local path(s) or login name still in the page, e.g. {left[:3]}")
     try:
         import studio_present
         studio_present.build(out)
@@ -617,7 +625,7 @@ def main():
     ap.add_argument("--keep-all", action="store_true", help="do not collapse near-identical mid-task frames")
     ap.add_argument("--zip", action="store_true", help="also write <out>.zip for sharing")
     ap.add_argument("--log-dir", help="folder with Studio session *.jsonl (default: auto-detect)")
-    ap.add_argument("--keep-paths", action="store_true", help="keep full local file paths (default: file name only)")
+    ap.add_argument("--keep-paths", action="store_true", help="keep full local file paths and the login name (default: file name only, login name -> user)")
     a = ap.parse_args()
     global LOG_DIR, KEEP_PATHS
     LOG_DIR = a.log_dir

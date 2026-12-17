@@ -39,10 +39,10 @@ Read the background task output once (not repeatedly) and report the capture lin
    Add `--video rec.mp4 --video-start <UTC> [--whisper rec.json]` only if the user provides a recording
    (run `whisper rec.mp4 --output_format json` first if they want narration).
    If the output notes that snapshots span several sessions, tell the user which session was used.
-4. **Review for local paths and the user name** (the protocol logs full paths: user folder, cloud-drive account, customer folders). The build strips paths to the file name and prints `check: N local path(s) still in the page` if any survived. Always run:
-   `rg -a -o -c "/Users/|/private/|/Volumes/|file://|~/|$(whoami)" packages/<name>/index.html packages/<name>/present.html`
-   Expected: no output. For each hit look at the context (`rg -a -o ".{0,60}<hit>.{0,60}"`, show the user only the file name, never the full path), then remove it: in the page via **Edit** + `studio_prune.py`, or by fixing `strip_paths` in `studio_replay.py` and rebuilding. Hits that are not paths (e.g. the login name in a tool's debug output) are reported to the user as such. Screenshots can show paths too (Studio chat pane); mention that they are not checked.
-5. `open packages/<name>/index.html`, then reveal the zip in Finder (`open -R packages/<name>.zip`), then report: turns, snapshot count, zip path, and that `packages/<name>/present.html` (the "▶ Present" link in the page header) is a click-through presentation built automatically; offer to add chapters and headlines (mode **presentation**). Mention any capture lines that fell back to whole-screen shots or had `error`.
+4. **Review for local paths and the user name** (the protocol logs full paths: user folder, cloud-drive account, customer folders). The build strips paths to the file name, replaces the login name with `user` (ls -l owners, env dumps, e-mail addresses) and prints `check: N local path(s) or login name still in the page` if anything survived. Always run:
+   `rg -a -o -c "/Users/|/private/|/Volumes/|file://|~/|$(whoami)" packages/<name>/index.html packages/<name>/present.html packages/<name>/prompts.md`
+   Expected: no output. For each hit look at the context (`rg -a -o ".{0,60}<hit>.{0,60}"`, show the user only the file name, never the full path), then remove it: in the page via **Edit** + `studio_prune.py`, or by fixing `strip_paths` in `studio_replay.py` and rebuilding. Screenshots can show paths too (Studio chat pane); mention that they are not checked.
+5. `open packages/<name>/index.html`, then reveal the zip in Finder (`open -R packages/<name>.zip`), then report: turns, snapshot count, zip path, and that `packages/<name>/present.html` (the "▶ Present" link in the page header) is a click-through presentation built automatically, and `packages/<name>/prompts.md` lists every typed prompt (Studio wrapper lines such as `[Planning mode]` removed) in copyable blocks with a short result (new view / workbook changed / asked back / N tool errors / answer only), so the demo can be re-run; offer to add chapters and headlines (mode **presentation**). Mention any capture lines that fell back to whole-screen shots or had `error`.
 
 ## clean up (after build)
 The user can open the page, click **Edit**, tick prompts/steps/chatter/shots, Delete selected, **Save cleaned HTML**. The browser saves that file to its download folder (`~/Downloads/index.cleaned*.html`), NOT into the package; the screenshots stay in the package's `assets/`. Tell the user this when they finish editing: "give me the path of the saved file (or put it in the project folder) and I will rebuild the package and ZIP". Prefer pruning a copy (`cp -R packages/<name> packages/<name>-cleaned`) so the full package survives.
@@ -52,8 +52,16 @@ If the user says "apply the cleaned HTML": use the path they give, else `~/Downl
 - Comments typed in Studio as `note: ...` (also `comment:`, `/note`) are picked up automatically at build time and shown as yellow notes; the agent's reply to them is hidden. The Studio learn prompt is in README.md ("Comments"); give it to the user on request.
 - To add a comment to a built package ("add a comment to prompt 3 ..."): `python3 studio_comment.py packages/<name> --list` to find the prompt number, then `python3 studio_comment.py packages/<name> --turn N --text "<text>" --author Claude --zip`. Default package = newest under `packages/`. `present.html` is rebuilt too.
 
+## keep present.html and prompts.md in step (remind the user)
+`present.html` and `prompts.md` are made from `index.html`, but only by build, prune, comment and `studio_present.py`. Remind the user and rebuild when:
+- the user says they changed, edited, cleaned or saved `index.html` (Edit mode) -> ask for the saved file and run prune with it (rebuilds both); if they edited the package's `index.html` itself: `python3 studio_present.py packages/<name> --zip`;
+- `index.html` is newer than `present.html` (check `ls -lt packages/<name>/{index,present}.html` whenever you touch a package);
+- `present.json` was written or changed, or prompts were removed (slide numbers shift: re-check with `--list`).
+Say it in one line, e.g. "index.html changed after the presentation was built, so I rebuilt present.html, prompts.md and the zip."
+`prompts.md` is regenerated each time; if the user edits it by hand, they delete its first line (`<!-- generated … -->`) and it is left alone from then on.
+
 ## presentation
-`present.html` (next to `index.html`, in the zip) is built automatically at build / prune / comment time: one slide per prompt (skill-load and retried prompts merged), presenter clicks through. Works without a spec; a spec adds chapters and headlines.
+`present.html` (next to `index.html`, in the zip) is built automatically at build / prune / comment time: one slide per prompt (skill-load and retried prompts merged), presenter clicks through. Works without a spec; a spec adds chapters and headlines (they also become the section and item titles of `prompts.md`).
 1. `python3 studio_present.py packages/<name> --list` -> slide numbers with prompt, answer start, shot count.
 2. Write `packages/<name>/present.json` (keys = slide numbers from `--list`, not prompt numbers):
    ```json
