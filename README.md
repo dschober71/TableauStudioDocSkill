@@ -163,6 +163,11 @@ python3 studio_present.py packages/<name> --zip       # rebuild present.html (us
 ```
 In Claude Code just say "make a presentation of the <name> package"; Claude writes the spec for you.
 
+**Zip too large for your hosting?** Every zip step prints its size and warns above 20 MB. Then run
+`python3 studio_prune.py packages/<name> --compress --zip`: unused screenshots move to `packages/<name>-unused/assets/`,
+the others become 256-colour PNGs at full size (same names, about a third of the bytes; originals in
+`packages/<name>-unused/originals/`). A 40 MB package came down to 9 MB this way. Keep `<name>-unused` locally; upload only the zip.
+
 **Edited `index.html` by hand?** `present.html` does not follow by itself. Apply the saved page with `studio_prune.py`
 (rebuilds everything), or run `python3 studio_present.py packages/<name> --zip`. Claude reminds you when it notices.
 
@@ -178,7 +183,7 @@ it is then never overwritten.
 |---|---|
 | `snapshot_watchdog.py` | background capture (window shot + MCP export) |
 | `studio_replay.py` | builds the HTML package from session log + snapshots (+ video, narration) |
-| `studio_prune.py` | applies a cleaned page to the package |
+| `studio_prune.py` | applies a cleaned page to the package, sets unused screenshots aside, `--compress` shrinks the images |
 | `studio_comment.py` | adds a highlighted comment to a built package |
 | `studio_present.py`, `present_template.html` | builds the click-through presentation `present.html` and the prompt list `prompts.md` from a package (+ optional `present.json`) |
 | `studio_init.py` | first-run check of paths and permissions, writes `studio_config.json` |

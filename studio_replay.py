@@ -290,8 +290,8 @@ def build(args):
     except Exception as e:                       # the replay page is the main product; never fail the build here
         print(f"presentation not built: {e}")
     if args.zip:
-        z = shutil.make_archive(str(out), "zip", out.parent, out.name)
-        print(f"zip -> {z}")
+        import studio_present
+        studio_present.zip_package(out)          # prints the size; warns above 20 MB (studio_prune.py --compress)
 
 
 # ----------------------------------------------------------------------------------------- HTML

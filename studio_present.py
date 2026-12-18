@@ -221,7 +221,15 @@ def main():
         zip_package(pkg)
 
 
-def zip_package(pkg):
+def zip_note(z, limit=20):
+    """Print the zip path and size; warn above the hosting limit (MB)."""
+    mb = Path(z).stat().st_size / 1e6
+    print(f"zip -> {z} ({mb:.1f} MB)")
+    if limit and mb > limit:
+        print(f"zip is larger than {limit:g} MB: shrink it with  python3 studio_prune.py {Path(z).with_suffix('')} --compress --zip")
+
+
+def zip_package(pkg, limit=20):
     """Rewrite <pkg>.zip, leaving the index.original.html backup out of it."""
     import shutil
     pkg = Path(pkg)
@@ -233,7 +241,7 @@ def zip_package(pkg):
     finally:
         if tmp.exists():
             shutil.move(tmp, bak)
-    print(f"zip -> {z}")
+    zip_note(z, limit)
 
 
 if __name__ == "__main__":

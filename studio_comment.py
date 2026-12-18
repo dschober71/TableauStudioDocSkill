@@ -48,11 +48,8 @@ def main():
     except Exception as e:
         print(f"presentation not rebuilt: {e}")
     if a.zip:
-        bak, tmp = pkg / "index.original.html", pkg.parent / (pkg.name + ".original.html.tmp")
-        shutil.move(bak, tmp)
-        z = shutil.make_archive(str(pkg), "zip", pkg.parent, pkg.name)
-        shutil.move(tmp, bak)
-        print(f"zip -> {z}")
+        import studio_present
+        studio_present.zip_package(pkg)
 
 
 if __name__ == "__main__":
